@@ -21,7 +21,7 @@ services:
       - key: OWNER_NAME
         value: SCORIUS Owner
       - key: PUBLIC_BASE_URL
-        value: https://scorius.duckdns.org
+        value: https://scorius-shop.onrender.com
       - key: GOOGLE_SITE_VERIFICATION
         sync: false
       - key: TURSO_DATABASE_URL
