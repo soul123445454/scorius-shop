@@ -240,6 +240,12 @@ button{cursor:pointer}
 .m-label{display:block;font-size:8px;letter-spacing:.26em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
 .size-note{font-size:11.5px;line-height:1.75;color:var(--muted);margin:0}
 .sizes{display:flex;flex-wrap:wrap;gap:7px}
+.colors{display:flex;flex-wrap:wrap;gap:7px}
+.color-chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 10px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:#ded9d2;font-size:11.5px;letter-spacing:.04em;transition:.18s}
+.color-chip:hover{border-color:rgba(255,255,255,.42)}
+.color-chip .sw{width:12px;height:12px;border:1px solid rgba(255,255,255,.3);flex:none;display:block}
+.color-chip.active{background:var(--red);border-color:var(--red);color:#fff}
+.color-chip.active .sw{border-color:rgba(255,255,255,.65)}
 .size-chip{min-width:46px;height:36px;padding:0 11px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:#ded9d2;font-size:11.5px;letter-spacing:.06em;transition:.18s}
 .size-chip:hover{border-color:rgba(255,255,255,.42)}
 .size-chip.active{background:var(--red);border-color:var(--red);color:#fff}
@@ -795,34 +801,78 @@ button{cursor:pointer}
     $('#modal').classList.remove('open');
     $('#modal').setAttribute('aria-hidden', 'true');
     document.body.classList.remove('locked');
-    state.current = null; state.size = '';
+    state.current = null; state.size = ''; state.color = '';
     if (lastFocus) lastFocus.focus();
     if (location.pathname.startsWith('/p/')) history.replaceState({}, '', '/');
   }
 
-  function sizeList(p) {
+  function colorList(p) {
+    return (Array.isArray(p.colors) ? p.colors : [])
+      .map((c) => {
+        if (c && typeof c === 'object') return { name: String(c.name || '').trim(), hex: String(c.hex || '').trim() };
+        const s = String(c || '');
+        const i = s.indexOf('|');
+        return i === -1 ? { name: s.trim(), hex: '' } : { name: s.slice(0, i).trim(), hex: s.slice(i + 1).trim() };
+      })
+      .filter((c) => c.name);
+  }
+
+  const SWATCH = {
+    'хар': '#111111', 'цагаан': '#f2efe9', 'улаан': '#c1121f', 'бор': '#6b4a32', 'хүрэн': '#7a4a2b',
+    'саарал': '#8b8b8b', 'цэнхэр': '#2b4b8f', 'ногоон': '#3f6b45', 'шар': '#d8b23a', 'ягаан': '#e3a8bd',
+    'цөцгий': '#efe6d0', 'бэж': '#d9c3a5', 'алтлаг': '#c9a227', 'мөнгөлөг': '#c8ccd0'
+  };
+
+  function swatch(name, hex) {
+    return hex || SWATCH[String(name).toLowerCase().trim()] || '#6b6b6b';
+  }
+
+  function sizeList(p, color) {
+    if (p.sizes && !Array.isArray(p.sizes) && typeof p.sizes === 'object') {
+      if (color) {
+        const key = Object.keys(p.sizes).find((k) => String(k).toLowerCase() === String(color).toLowerCase());
+        if (key && Array.isArray(p.sizes[key]) && p.sizes[key].length) return p.sizes[key];
+      }
+      return Object.values(p.sizes).flat();
+    }
     if (Array.isArray(p.sizes) && p.sizes.length) return p.sizes;
-    if (p.sizes && typeof p.sizes === 'object') return Object.values(p.sizes).flat();
     if (p.sizeText) return String(p.sizeText).split(/[,/·|]+/).map((s) => s.trim()).filter(Boolean);
     return [];
+  }
+
+  function sizeChipsHtml(sizes) {
+    if (!sizes.length) return '';
+    return `<div class="sizes" id="sizes">${sizes.map((s) => `<button type="button" class="size-chip" data-size="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  }
+
+  function bindSizeChips() {
+    $$('#sizes .size-chip').forEach((b) => b.addEventListener('click', () => {
+      state.size = b.dataset.size;
+      $$('#sizes .size-chip').forEach((x) => x.classList.toggle('active', x === b));
+    }));
   }
 
   function openProduct(id) {
     const p = state.products.find((x) => String(x.id) === String(id));
     if (!p) return;
-    state.current = p; state.size = '';
+    state.current = p; state.size = ''; state.color = '';
     $('#modalImage').src = (p.images || [])[0] || '/images/placeholder.svg';
     $('#modalImage').alt = p.name;
-    const sizes = sizeList(p);
+    const colors = colorList(p);
+    if (colors.length) state.color = colors[0].name;
+    const sizes = sizeList(p, state.color);
     const desc = (p.description || '').replace(/#(\S+)/g, '<span class="hash">#$1</span>');
-    const sizeBlock = sizes.length
-      ? `<div class="m-block"><span class="m-label">Размер сонгох</span><div class="sizes" id="sizes">${sizes.map((s) => `<button class="size-chip" data-size="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`
-      : `<div class="m-block"><span class="m-label">Размер</span><p class="size-note">${p.sizeText ? esc(p.sizeText) : 'Размерыг DM-ээр лавлана уу. Бид 24 цагийн дотор хариулна.'}</p></div>`;
+    const colorBlock = colors.length
+      ? `<div class="m-block"><span class="m-label">Өнгө сонгох</span><div class="colors" id="colors">${colors.map((c) => `<button type="button" class="color-chip${c.name === state.color ? ' active' : ''}" data-color="${esc(c.name)}"><span class="sw" style="background:${esc(swatch(c.name, c.hex))}"></span>${esc(c.name)}</button>`).join('')}</div></div>`
+      : '';
+    const sizeNote = `<p class="size-note">${p.sizeText ? esc(p.sizeText) : 'Размерыг DM-ээр лавлана уу. Бид 24 цагийн дотор хариулна.'}</p>`;
+    const sizeBlock = `<div class="m-block" id="sizeWrap"><span class="m-label">${sizes.length ? 'Размер сонгох' : 'Размер'}</span>${sizes.length ? sizeChipsHtml(sizes) : sizeNote}</div>`;
     $('#modalBody').innerHTML = `
       <h3 class="m-title" id="modalTitle">${esc(p.name)}</h3>
       <div class="m-price${priced(p) ? '' : ' ask'}">${esc(priceLabel(p))}${p.oldPrice ? `<s>${esc(fmt(p.oldPrice))}</s>` : ''}</div>
       <div class="m-sub">${p.category === 'shoes' ? 'Footwear' : p.category === 'accessories' ? 'Accessories' : 'Clothing'}${p.soldOut ? ' · Sold out' : ' · In stock'}</div>
       ${desc ? `<p class="m-cap">${desc}</p>` : ''}
+      ${colorBlock}
       ${sizeBlock}
       <div class="m-block">
         <span class="m-label">Захиалга өгөх</span>
@@ -838,9 +888,17 @@ button{cursor:pointer}
         </form>` : `<p class="m-note">Энэ барааны үнэ, размерыг Instagram DM-ээр лавлана уу. Бид 24 цагийн дотор хариулна.</p>
         <a class="m-submit" style="text-decoration:none" href="${esc(state.site?.site?.instagram || 'https://www.instagram.com/scorius.store/')}" target="_blank" rel="noopener">DM-ээр үнэ асуух</a>`}
       </div>`;
-    $$('#sizes .size-chip').forEach((b) => b.addEventListener('click', () => {
-      state.size = b.dataset.size;
-      $$('#sizes .size-chip').forEach((x) => x.classList.toggle('active', x === b));
+    bindSizeChips();
+    $$('#colors .color-chip').forEach((b) => b.addEventListener('click', () => {
+      state.color = b.dataset.color;
+      state.size = '';
+      $$('#colors .color-chip').forEach((x) => x.classList.toggle('active', x === b));
+      const next = sizeList(p, state.color);
+      const wrap = $('#sizeWrap');
+      if (wrap) {
+        wrap.innerHTML = `<span class="m-label">${next.length ? 'Размер сонгох' : 'Размер'}</span>${next.length ? sizeChipsHtml(next) : sizeNote}`;
+      }
+      bindSizeChips();
     }));
     const form = $('#orderForm');
     if (form) form.addEventListener('submit', submitOrder);
@@ -862,7 +920,7 @@ button{cursor:pointer}
     try {
       const r = await fetch('/api/orders', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ productId: p.id, size: state.size, customerName: name, phone, note: fd.get('note') || '' })
+        body: JSON.stringify({ productId: p.id, size: state.size, color: state.color, customerName: name, phone, note: fd.get('note') || '' })
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Алдаа гарлаа');
