@@ -26,7 +26,7 @@ import {
   makeInviteToken
 } from "./lib/auth.js";
 import { isQpayConfigured, createInvoice, checkPayment } from "./lib/qpay.js";
-import { sendInvite, mailConfigured } from "./lib/mailer.js";
+import { sendInvite, mailConfigured, sendOrderNotification } from "./lib/mailer.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -241,6 +241,22 @@ async function createOrder(req, { method, product, amount, payment, id = uid() }
       t
     ]
   );
+
+  // notify the owner by email; never block or fail the order because of mail
+  void sendOrderNotification({
+    id,
+    productName: product.name,
+    amount,
+    size: String(body.size || ""),
+    color: String(body.color || ""),
+    customerName,
+    phone,
+    email: String(body.email || ""),
+    note: String(body.note || ""),
+    method,
+    createdAt: t
+  }).catch((err) => console.error("[mail] order notification failed:", err.message));
+
   return { id, amount };
 }
 
