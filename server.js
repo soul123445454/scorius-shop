@@ -220,9 +220,9 @@ async function createOrder(req, { method, product, amount, payment, id = uid() }
   const t = now();
   await run(
     `INSERT INTO scorius_orders
-      (id, product_id, product_name, amount, size, color, customer_name, phone, email,
+      (id, product_id, product_name, amount, size, color, customer_name, phone, email, address,
        method, status, qpay_invoice_id, qpay_qr, qpay_urls, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
     [
       id,
       product.id,
@@ -233,6 +233,7 @@ async function createOrder(req, { method, product, amount, payment, id = uid() }
       customerName.slice(0, 80),
       phone.slice(0, 40),
       String(body.email || "").slice(0, 120),
+      String(body.address || "").slice(0, 240),
       method,
       payment?.invoiceId || null,
       payment?.qr || null,
@@ -628,6 +629,7 @@ app.get(
         customerName: r.customer_name,
         phone: r.phone,
         email: r.email,
+        address: r.address,
         method: r.method,
         status: r.status,
         note: r.note,

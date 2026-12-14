@@ -900,7 +900,7 @@ function renderOrders() {
       <td style="color:var(--dim);width:24px">＋</td>
       <td class="mono">${esc(uidShort(o.id))}</td>
       <td><b>${esc(o.productName)}</b>${meta(o)}</td>
-      <td>${esc(o.customerName)}<div class="hint">${esc(o.phone)}</div>${o.email ? `<div class="hint">${esc(o.email)}</div>` : ''}</td>
+      <td>${esc(o.customerName)}<div class="hint">${esc(o.phone)}</div>${o.email ? `<div class="hint">${esc(o.email)}</div>` : ''}${o.address ? `<div class="hint">${esc(o.address)}</div>` : ''}</td>
       <td>${Number(o.amount || 0).toLocaleString('mn-MN')}₮</td>
       <td>${payLabel(o.method)}</td>
       <td><select data-ostatus="${esc(o.id)}" style="border:1px solid var(--line);border-radius:0;padding:6px 8px;font-size:11.5px;background:#080808;color:var(--ink)">
@@ -921,6 +921,7 @@ function renderOrders() {
         <div><span>Төлөв</span><b>${esc((STATUS[o.status] || [o.status])[0])}</b></div>
         <div><span>Огноо</span><b>${esc(fullDt(o))}</b></div>
         <div><span>Захиалгын код</span><b class="mono">${esc(o.id)}</b></div>
+        <div style="grid-column:1/-1"><span>Хүргэлтийн хаяг</span><b>${esc(o.address || '—')}</b></div>
         <div style="grid-column:1/-1"><span>Тэмдэглэл</span><b>${esc(o.note || '—')}</b></div>
       </div>
     </td></tr>`).join('')}</tbody></table>`;

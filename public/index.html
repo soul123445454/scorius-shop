@@ -881,7 +881,8 @@ button{cursor:pointer}
             <div class="field"><label for="oName">Нэр</label><input id="oName" name="customerName" required autocomplete="name" placeholder="Таны нэр"></div>
             <div class="field"><label for="oPhone">Утас</label><input id="oPhone" name="phone" required inputmode="tel" autocomplete="tel" placeholder="8 оронтой дугаар"></div>
           </div>
-          <div class="field"><label for="oNote">Тэмдэглэл (сонголтоор)</label><textarea id="oNote" name="note" placeholder="Өнгө, хаяг, нэмэлт хүсэлт…"></textarea></div>
+          <div class="field"><label for="oAddr">Хүргэлтийн хаяг</label><input id="oAddr" name="address" required autocomplete="street-address" placeholder="Дүүрэг, хороолол, байр, тоот"></div>
+          <div class="field"><label for="oNote">Тэмдэглэл (сонголтоор)</label><textarea id="oNote" name="note" placeholder="Нэмэлт хүсэлт…"></textarea></div>
           <button class="m-submit" type="submit" ${p.soldOut ? 'disabled' : ''}>${p.soldOut ? 'Дууссан бараа' : 'Захиалах'}</button>
           <p class="m-note">Захиалга илгээсний дараа банкны шилжүүлгийн мэдээлэл гарч ирнэ.</p>
           <p class="err" id="orderErr"></p>
@@ -912,15 +913,17 @@ button{cursor:pointer}
     const fd = new FormData(e.target);
     const name = String(fd.get('customerName') || '').trim();
     const phone = String(fd.get('phone') || '').trim();
+    const address = String(fd.get('address') || '').trim();
     const err = $('#orderErr');
     err.classList.remove('show');
     if (!name || !phone) { err.textContent = 'Нэр, утасны дугаараа бөглөнө үү.'; err.classList.add('show'); return; }
+    if (!address) { err.textContent = 'Хүргэлтийн хаягаа бөглөнө үү.'; err.classList.add('show'); return; }
     const btn = e.target.querySelector('button[type="submit"]');
     btn.disabled = true; btn.textContent = 'Илгээж байна…';
     try {
       const r = await fetch('/api/orders', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ productId: p.id, size: state.size, color: state.color, customerName: name, phone, note: fd.get('note') || '' })
+        body: JSON.stringify({ productId: p.id, size: state.size, color: state.color, address, customerName: name, phone, note: fd.get('note') || '' })
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Алдаа гарлаа');
