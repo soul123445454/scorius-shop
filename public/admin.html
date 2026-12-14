@@ -141,6 +141,31 @@ th:first-child,td:first-child{width:56px;padding-right:0}
 .stat b{display:block;font-family:var(--serif);font-weight:400;font-size:26px;color:#fff}
 .stat span{font-size:8.5px;color:var(--dim);letter-spacing:.24em;text-transform:uppercase}
 
+/* colors section */
+.colorsec{border:1px solid var(--line);background:#0a0909;border-radius:var(--r);padding:14px 16px 15px;margin:2px 0 14px}
+.colorsec .eyebrow{display:block;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;min-height:14px}
+.chips .hint{margin:0}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#0b0a0a;padding:6px 8px 6px 7px;font-size:11.5px;letter-spacing:.04em;color:#ded9d2}
+.chip .dot{width:14px;height:14px;border:1px solid rgba(255,255,255,.28);display:block;flex:none}
+.chip button{border:0;background:transparent;color:#8f8a84;cursor:pointer;font-size:12px;line-height:1;padding:0 2px}
+.chip button:hover{color:#ff8b97}
+.coloradd{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.coloradd input[type=text]{flex:1 1 150px;min-width:0;border:1px solid var(--line);background:#080808;color:var(--ink);padding:10px 12px;font:inherit;font-size:12.5px}
+.coloradd input[type=text]::placeholder{color:#4d4946}
+.coloradd input[type=text]:focus{outline:none;border-color:rgba(193,18,31,.8)}
+.coloradd input[type=color]{width:44px;min-height:38px;padding:2px;border:1px solid var(--line);background:#080808;cursor:pointer}
+.coloradd input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.coloradd input[type=color]::-webkit-color-swatch{border:0}
+
+/* order details */
+tr.rowtoggle{cursor:pointer}
+tr.rowtoggle:hover td{background:rgba(255,255,255,.025)}
+tr.details td{background:#0b0a0a;border-bottom:1px solid var(--line)}
+.detailgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 18px;padding:4px 0}
+.detailgrid span{display:block;font-size:8px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
+.detailgrid b{font-weight:400;font-size:12.5px;color:#f0ece5;word-break:break-word}
+
 @media(max-width:820px){
   .grid2,.grid3,.split{grid-template-columns:1fr}
   .wrap{padding:22px 14px 64px}
@@ -591,18 +616,14 @@ function openProduct(id) {
   app.editing = p;
   app.images = p ? [...(p.images || [])] : [];
   app.sizes = p && p.sizes ? p.sizes : null;
-  app.colors = p ? [...(p.colors || [])] : [];
-
-  if (p) {
-    app.colors = p.colors || [];
-    app.sizes = p.sizes || null;
-  }
+  app.colors = p && Array.isArray(p.colors) ? p.colors.map(parseColorEntry).filter(c => c.name) : [];
 
   $('#modalTitle').textContent = p ? 'Бараа засах' : 'Шинэ бараа';
   $('#modalBody').innerHTML = productForm(p);
   $('#modal').classList.add('open');
   document.body.style.overflow = 'hidden';
   renderPhotos();
+  initColorEditor();
 
   $('#addUrlBtn').addEventListener('click', addImageUrl);
   $('#pName').focus();
@@ -627,11 +648,21 @@ function productForm(p) {
   <div class="field"><label for="pDesc">Тайлбар</label><textarea id="pDesc" placeholder="Барааны дэлгэрэнгүй тайлбар">${esc(v('description'))}</textarea></div>
   <div class="grid2">
     <div class="field"><label for="pSizeText">Размер (текст)</label><input id="pSizeText" value="${esc(v('sizeText'))}" placeholder="Free size / 36–38 (цагаан)"></div>
-    <div class="field"><label for="pColors">Өнгө (таслалаар)</label><input id="pColors" value="${esc((p && p.colors || []).join(', '))}" placeholder="Цагаан, Хар"></div>
+    <div class="field"><label for="pAvail">Бэлэн байдал</label><input id="pAvail" value="${esc(v('availability'))}" placeholder="2 салбарт бэлэн"></div>
   </div>
   <div class="grid2">
     <div class="field"><label for="pSizes">Размерууд (сонголтоор)</label><textarea id="pSizes" placeholder="Цагаан: 36, 37, 38&#10;Хар: 35, 39">${esc(sizesText(app.sizes))}</textarea><span class="hint">Мөр бүр “Өнгө: 36, 37” эсвэл зөвхөн “S, M, L”. Хоосон бол размерын товч гарахгүй.</span></div>
-    <div class="field"><label for="pAvail">Бэлэн байдал</label><input id="pAvail" value="${esc(v('availability'))}" placeholder="2 салбарт бэлэн"><label for="pStock" style="margin-top:8px">Үлдэгдэл</label><input id="pStock" value="${esc(v('stock'))}" placeholder="Хар 35/39 үлдсэн"></div>
+    <div class="field"><label for="pStock">Үлдэгдэл</label><input id="pStock" value="${esc(v('stock'))}" placeholder="Хар 35/39 үлдсэн"></div>
+  </div>
+  <div class="colorsec">
+    <span class="eyebrow">Өнгө</span>
+    <div class="chips" id="colorChips"></div>
+    <div class="coloradd">
+      <input id="colorName" type="text" placeholder="Өнгөний нэр (жишээ: Хар)" autocomplete="off">
+      <input id="colorHex" type="color" value="#111111" title="Өнгө сонгох">
+      <button class="btn ghost sm" id="colorAddBtn" type="button">Нэмэх</button>
+    </div>
+    <span class="hint">Нэмсэн өнгө размерын хэсэгтэй холбогдоно (жишээ нь “Хар: 35, 39”).</span>
   </div>
   <div>
     <label style="font-size:8px;letter-spacing:.26em;text-transform:uppercase;color:var(--dim)">Зургууд</label>
@@ -674,6 +705,62 @@ function parseSizes(text) {
 }
 
 function updateSizeHint() {}
+
+/* ---------------- colors ---------------- */
+
+const COLOR_SWATCH = {
+  хар: '#111111', цагаан: '#f2efe9', улаан: '#c1121f', бор: '#6b4a32', хүрэн: '#7a4a2b',
+  саарал: '#8b8b8b', цэнхэр: '#2b4b8f', ногоон: '#3f6b45', шар: '#d8b23a', ягаан: '#e3a8bd',
+  цөцгий: '#efe6d0', бэж: '#d9c3a5', алтлаг: '#c9a227', мөнгөлөг: '#c8ccd0'
+};
+
+function parseColorEntry(v) {
+  if (v && typeof v === 'object') return { name: String(v.name || '').trim(), hex: String(v.hex || '').trim() };
+  const s = String(v || '');
+  const i = s.indexOf('|');
+  if (i === -1) return { name: s.trim(), hex: '' };
+  return { name: s.slice(0, i).trim(), hex: s.slice(i + 1).trim() };
+}
+
+function colorHex(name, stored) {
+  if (stored) return stored;
+  return COLOR_SWATCH[String(name || '').toLowerCase().trim()] || '#6b6b6b';
+}
+
+function renderColorEditor() {
+  const box = $('#colorChips');
+  if (!box) return;
+  box.innerHTML = app.colors.length
+    ? app.colors.map((c, i) => `<span class="chip"><span class="dot" style="background:${esc(colorHex(c.name, c.hex))}"></span>${esc(c.name)}<button type="button" data-rm-color="${i}" aria-label="Өнгө устгах">✕</button></span>`).join('')
+    : '<span class="hint">Одоогоор өнгө нэмээгүй.</span>';
+  box.querySelectorAll('[data-rm-color]').forEach(b => b.addEventListener('click', () => {
+    app.colors.splice(Number(b.dataset.rmColor), 1);
+    renderColorEditor();
+  }));
+}
+
+function initColorEditor() {
+  renderColorEditor();
+  const nameEl = $('#colorName');
+  const hexEl = $('#colorHex');
+  const add = () => {
+    const name = nameEl.value.trim();
+    if (!name) return toast('Өнгөний нэр оруулна уу', 'err');
+    if (app.colors.some(c => c.name.toLowerCase() === name.toLowerCase())) return toast('Энэ өнгө нэмэгдсэн байна', 'err');
+    app.colors.push({ name, hex: hexEl.value });
+    nameEl.value = '';
+    nameEl.focus();
+    renderColorEditor();
+  };
+  $('#colorAddBtn').addEventListener('click', add);
+  nameEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); add(); }
+  });
+  nameEl.addEventListener('input', () => {
+    const k = nameEl.value.toLowerCase().trim();
+    if (COLOR_SWATCH[k]) hexEl.value = COLOR_SWATCH[k];
+  });
+}
 
 function renderPhotos() {
   const box = $('#photos');
@@ -745,7 +832,7 @@ $('#modalSave').addEventListener('click', async () => {
     badge: $('#pBadge').value.trim() || null,
     description: $('#pDesc').value.trim(),
     sizeText: $('#pSizeText').value.trim(),
-    colors: $('#pColors').value.split(',').map(x => x.trim()).filter(Boolean),
+    colors: app.colors.map(c => c.hex ? `${c.name}|${c.hex}` : c.name),
     sizes: parseSizes($('#pSizes').value),
     availability: $('#pAvail').value.trim(),
     stock: $('#pStock').value.trim(),
@@ -799,19 +886,55 @@ function renderOrders() {
     return;
   }
   const payLabel = m => m === 'qpay' ? 'QPay' : 'Банк';
+  const meta = o => {
+    const bits = [];
+    if (o.color) bits.push(o.color);
+    if (o.size) bits.push(o.size);
+    return bits.length ? `<div class="hint">${esc(bits.join(' · '))}</div>` : '';
+  };
+  const dt = o => new Date(o.createdAt).toLocaleString('mn-MN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const fullDt = o => new Date(o.createdAt).toLocaleString('mn-MN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   $('#ordersTable').innerHTML = `<table>
-    <thead><tr><th>Захиалга</th><th>Бараа</th><th>Харилцагч</th><th>Дүн</th><th>Төлбөр</th><th>Төлөв</th><th>Огноо</th></tr></thead>
-    <tbody>${list.map(o => `<tr>
+    <thead><tr><th></th><th>Захиалга</th><th>Бараа</th><th>Харилцагч</th><th>Дүн</th><th>Төлбөр</th><th>Төлөв</th><th>Огноо</th></tr></thead>
+    <tbody>${list.map(o => `<tr class="rowtoggle" data-row="${esc(o.id)}">
+      <td style="color:var(--dim);width:24px">＋</td>
       <td class="mono">${esc(uidShort(o.id))}</td>
-      <td><b>${esc(o.productName)}</b>${o.size ? `<div class="hint">${esc(o.color || '')} ${esc(o.size)}</div>` : ''}</td>
-      <td>${esc(o.customerName)}<div class="hint">${esc(o.phone)}</div></td>
+      <td><b>${esc(o.productName)}</b>${meta(o)}</td>
+      <td>${esc(o.customerName)}<div class="hint">${esc(o.phone)}</div>${o.email ? `<div class="hint">${esc(o.email)}</div>` : ''}</td>
       <td>${Number(o.amount || 0).toLocaleString('mn-MN')}₮</td>
       <td>${payLabel(o.method)}</td>
       <td><select data-ostatus="${esc(o.id)}" style="border:1px solid var(--line);border-radius:0;padding:6px 8px;font-size:11.5px;background:#080808;color:var(--ink)">
         ${Object.entries(STATUS).map(([k, [label]]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${label}</option>`).join('')}
       </select></td>
-      <td class="hint">${esc(new Date(o.createdAt).toLocaleString('mn-MN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td>
-    </tr>`).join('')}</tbody></table>`;
+      <td class="hint">${esc(dt(o))}</td>
+    </tr>
+    <tr class="details" data-details="${esc(o.id)}" hidden><td colspan="8">
+      <div class="detailgrid">
+        <div><span>Бараа</span><b>${esc(o.productName)}</b></div>
+        <div><span>Өнгө</span><b>${esc(o.color || '—')}</b></div>
+        <div><span>Хэмжээ</span><b>${esc(o.size || '—')}</b></div>
+        <div><span>Дүн</span><b>${Number(o.amount || 0).toLocaleString('mn-MN')}₮</b></div>
+        <div><span>Захиалагч</span><b>${esc(o.customerName)}</b></div>
+        <div><span>Утас</span><b>${esc(o.phone)}</b></div>
+        <div><span>И-мэйл</span><b>${esc(o.email || '—')}</b></div>
+        <div><span>Төлбөрийн хэлбэр</span><b>${payLabel(o.method)}</b></div>
+        <div><span>Төлөв</span><b>${esc((STATUS[o.status] || [o.status])[0])}</b></div>
+        <div><span>Огноо</span><b>${esc(fullDt(o))}</b></div>
+        <div><span>Захиалгын код</span><b class="mono">${esc(o.id)}</b></div>
+        <div style="grid-column:1/-1"><span>Тэмдэглэл</span><b>${esc(o.note || '—')}</b></div>
+      </div>
+    </td></tr>`).join('')}</tbody></table>`;
+
+  $$('tr.rowtoggle').forEach(row => row.addEventListener('click', (e) => {
+    if (e.target.closest('select')) return;
+    const id = row.dataset.row;
+    const det = [...document.querySelectorAll('tr.details')].find(x => x.dataset.details === id);
+    if (!det) return;
+    const open = det.hidden;
+    det.hidden = !open;
+    const cell = row.querySelector('td');
+    if (cell) cell.textContent = open ? '−' : '＋';
+  }));
 
   $$('[data-ostatus]').forEach(sel => sel.addEventListener('change', async () => {
     const id = sel.dataset.ostatus;
